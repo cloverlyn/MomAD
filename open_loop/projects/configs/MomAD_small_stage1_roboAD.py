@@ -53,35 +53,37 @@ map_class_names = [
 ]
 num_classes = len(class_names)
 num_map_classes = len(map_class_names)
-roi_size = (30, 60)
+roi_size = (30, 60) # 仅处理车辆周围 30×60 米的局部地图，贴合车载感知的局部地图需求；
 
-num_sample = 20
-fut_ts = 12
-fut_mode = 6
-ego_fut_ts = 6
-ego_fut_mode = 6
+num_sample = 20 # 对地图线条做均匀采样，生成 20 个采样点，统一地图标签的维度；
+fut_ts = 12 # 其他智能体（车辆 / 行人）未来轨迹预测的时间步数量
+fut_mode = 6 # 其他智能体未来轨迹的多模态候选数
+ego_fut_ts = 6 # 自车未来规划轨迹的时间步数量
+ego_fut_mode = 6 # 自车未来规划轨迹的多模态候选数
 queue_length = 4 # history + current
 
 embed_dims = 256
-num_groups = 8
+num_groups = 8 # 多头注意力的分组数（头数）
 num_decoder = 6
-num_single_frame_decoder = 1
+num_single_frame_decoder = 1 # 检测头 operation_order 先执行 1 轮单帧解码（无时序），再执行剩余 5 轮时序解码
 num_single_frame_decoder_map = 1
-use_deformable_func = True  # mmdet3d_plugin/ops/setup.py needs to be executed
+use_deformable_func = True  # mmdet3d_plugin/ops/setup.py needs to be executed 是否启用自定义可变形卷积算子
 strides = [4, 8, 16, 32]
 num_levels = len(strides)
-num_depth_layers = 3
+num_depth_layers = 3 # 深度分支（辅助监督）的网络层数
+# 正则化 / 时序相关  控制过拟合、多帧特征聚合
 drop_out = 0.1
-temporal = True
-temporal_map = True
+temporal = True # 检测任务是否启用时序特征聚合	
+temporal_map = True #地图任务是否启用时序特征聚合	
+# 控制注意力模块的特征维度是否拆分处理：
 decouple_attn = True
 decouple_attn_map = False
 decouple_attn_motion = True
-with_quality_estimation = True
+with_quality_estimation = True # 检测框是否启用质量估计	
 
 task_config = dict(
     with_det=True,
-    with_map=True,
+    with_map=True, 
     with_motion_plan=False,
 )
 
@@ -528,6 +530,7 @@ train_pipeline = [
         use_dim=5,
         file_client_args=file_client_args,
     ),
+    # load radar
     dict(type="ResizeCropFlipImage"),
     dict(
         type="MultiScaleDepthMapGenerator",
@@ -627,6 +630,13 @@ input_modality = dict(
     use_map=False,
     use_external=False,
 )
+# input_modality = dict(
+#     use_lidar=True,
+#     use_camera=True,
+#     use_radar=True,
+#     use_map=True,
+#     use_external=False,
+# )
 
 data_basic_config = dict(
     type=dataset_type,

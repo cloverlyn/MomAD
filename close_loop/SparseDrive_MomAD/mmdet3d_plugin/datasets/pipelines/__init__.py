@@ -11,8 +11,8 @@ from .augment import (
     BBoxRotation,
     PhotoMetricDistortionMultiViewImage,
 )
-from .loading import LoadMultiViewImageFromFiles, LoadPointsFromFile
-from .vectorize import VectorizeMap
+from .loading import LoadMultiViewImageFromFiles, LoadPointsFromFile, LoadRadarPointsFromFile
+from .vectorize import VectorizeMap, RasterizeMap, LoadBEVMapMask
 
 __all__ = [
     "InstanceNameFilter",
@@ -25,5 +25,8 @@ __all__ = [
     "NuScenesSparse4DAdaptor",
     "LoadMultiViewImageFromFiles",
     "LoadPointsFromFile",
+    "LoadRadarPointsFromFile",
     "VectorizeMap",
+    "RasterizeMap",
+    "LoadBEVMapMask",
 ]

@@ -10,11 +10,17 @@ dataset_type = 'NuScenesDataset'
 data_root = 'data/nuscenes/'
 # Input modality for nuScenes dataset, this is consistent with the submission
 # format which requires the information in input_modality.
+# input_modality = dict(
+#     use_lidar=True,
+#     use_camera=False,
+#     use_radar=False,
+#     use_map=False,
+#     use_external=False)
 input_modality = dict(
     use_lidar=True,
-    use_camera=False,
-    use_radar=False,
-    use_map=False,
+    use_camera=True,
+    use_radar=True,
+    use_map=True,
     use_external=False)
 file_client_args = dict(backend='disk')
 # Uncomment the following if use ceph or other file clients.
@@ -27,6 +33,7 @@ file_client_args = dict(backend='disk')
 #         'data/nuscenes/': 's3://nuscenes/nuscenes/'
 #     }))
 train_pipeline = [
+    dict(type='LoadMultiViewImageFromFiles', to_float32=True),
     dict(
         type='LoadPointsFromFile',
         coord_type='LIDAR',
@@ -37,19 +44,56 @@ train_pipeline = [
         type='LoadPointsFromMultiSweeps',
         sweeps_num=10,
         file_client_args=file_client_args),
+    # Radar    
+    dict(type='LoadRadarPointsFromFile',
+         load_dim=18,
+         use_dim=8),   # vx, vy, rcs, etc.
+
     dict(type='LoadAnnotations3D', with_bbox_3d=True, with_label_3d=True),
+
+    # Map
+    dict(type='LoadHDMapAnnotations',   # MapTR / VectorMap
+         bev_size=(200, 200),
+         pc_range=[-50, -50, -5, 50, 50, 3]),
+
     dict(
         type='GlobalRotScaleTrans',
         rot_range=[-0.3925, 0.3925],
         scale_ratio_range=[0.95, 1.05],
         translation_std=[0, 0, 0]),
-    dict(type='RandomFlip3D', flip_ratio_bev_horizontal=0.5),
-    dict(type='PointsRangeFilter', point_cloud_range=point_cloud_range),
-    dict(type='ObjectRangeFilter', point_cloud_range=point_cloud_range),
-    dict(type='ObjectNameFilter', classes=class_names),
-    dict(type='PointShuffle'),
-    dict(type='DefaultFormatBundle3D', class_names=class_names),
-    dict(type='Collect3D', keys=['points', 'gt_bboxes_3d', 'gt_labels_3d'])
+
+    # dict(type='RandomFlip3D', flip_ratio_bev_horizontal=0.5),
+    # dict(type='PointsRangeFilter', point_cloud_range=point_cloud_range),
+    # dict(type='ObjectRangeFilter', point_cloud_range=point_cloud_range),
+    # dict(type='ObjectNameFilter', classes=class_names),
+    # dict(type='PointShuffle'),
+    # dict(type='DefaultFormatBundle3D', class_names=class_names),
+    # # dict(type='Collect3D', keys=['points', 'gt_bboxes_3d', 'gt_labels_3d'])
+    # dict(type='Collect3D',
+    #               keys=['img', 'points', 'radar', 'gt_bboxes_3d',
+    #                     'gt_labels_3d', 'map_labels', 'map_lines'])
+    dict(type='MultiScaleFlipAug3D',
+         img_scale=(1600, 900),
+         pts_scale_ratio=1,
+         flip=False,
+         transforms=[
+            dict(type='NormalizeMultiviewImage',
+                  mean=[103.53, 116.28, 123.675],
+                  std=[1.0, 1.0, 1.0],
+                  to_rgb=False),
+
+            dict(type='PadMultiViewImage', size_divisor=32),
+            dict(type='RandomFlip3D', flip_ratio_bev_horizontal=0.5),
+            dict(type='PointsRangeFilter', point_cloud_range=point_cloud_range),
+            dict(type='ObjectRangeFilter', point_cloud_range=point_cloud_range),
+            dict(type='ObjectNameFilter', classes=class_names),
+            dict(type='PointShuffle'),
+            dict(type='DefaultFormatBundle3D', class_names=class_names),
+            # dict(type='Collect3D', keys=['points', 'gt_bboxes_3d', 'gt_labels_3d'])
+            dict(type='Collect3D',
+                        keys=['img', 'points', 'radar', 'gt_bboxes_3d',
+                                'gt_labels_3d', 'map_labels', 'map_lines'])             
+         ])
 ]
 test_pipeline = [
     dict(

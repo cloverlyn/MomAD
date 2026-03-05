@@ -14,7 +14,11 @@ from .detection3d import (
     SparseBox3DRefinementModule,
     SparseBox3DKeyPointsGenerator,
     SparseBox3DEncoder,
+    RadarBEVEncoder,
+    MapBEVEncoder,
+    LidarBEVEncoder,
 )
+from .bevfusion import BEVFusion
 from .map import *
 from .motion import *
 
@@ -31,4 +35,8 @@ __all__ = [
     "SparseBox3DRefinementModule",
     "SparseBox3DKeyPointsGenerator",
     "SparseBox3DEncoder",
+    "RadarBEVEncoder",
+    "MapBEVEncoder",
+    "LidarBEVEncoder",
+    "BEVFusion",
 ]

@@ -191,6 +191,33 @@ def get_available_scenes(nusc):
     print('exist scene num: {}'.format(len(available_scenes)))
     return available_scenes
 
+def get_radar_sweeps(nusc, sample, radar_channel='RADAR_FRONT', max_sweeps=10):
+    sweeps = []
+    radar_token = sample['data'][radar_channel]
+    sd_rec = nusc.get('sample_data', radar_token)
+
+    while len(sweeps) < max_sweeps:
+        if sd_rec['prev'] == '':
+            break
+        sd_rec = nusc.get('sample_data', sd_rec['prev'])
+
+        cs_rec = nusc.get('calibrated_sensor', sd_rec['calibrated_sensor_token'])
+        pose_rec = nusc.get('ego_pose', sd_rec['ego_pose_token'])
+
+        sweep = dict(
+            radar_path=sd_rec['filename'],
+            timestamp=sd_rec['timestamp'],
+            sensor2ego_translation=cs_rec['translation'],
+            sensor2ego_rotation=cs_rec['rotation'],
+            ego2global_translation=pose_rec['translation'],
+            ego2global_rotation=pose_rec['rotation']
+        )
+        sweeps.append(sweep)
+
+    return sweeps
+
+
+
 def _fill_trainval_infos(nusc,
                          nusc_map_extractor,
                          nusc_can_bus,
@@ -231,11 +258,13 @@ def _fill_trainval_infos(nusc,
         lidar_path, boxes, _ = nusc.get_sample_data(lidar_token)
         mmcv.check_file_exist(lidar_path)
 
+        # 训练真正读取的数据源
         info = {
             'lidar_path': lidar_path,
             'token': sample['token'],
             'sweeps': [],
             'cams': dict(),
+            'radar':dict(),
             'scene_token': sample['scene_token'],
             'lidar2ego_translation': cs_record['translation'],
             'lidar2ego_rotation': cs_record['rotation'],
@@ -287,6 +316,33 @@ def _fill_trainval_infos(nusc,
                                          e2g_t, e2g_r_mat, cam)
             cam_info.update(cam_intrinsic=cam_intrinsic)
             info['cams'].update({cam: cam_info})
+        
+        # radar_names = ['RADAR_FRONT', 'RADAR_FRONT_LEFT', 'RADAR_FRONT_RIGHT',  'RADAR_BACK_LEFT', 'RADAR_BACK_RIGHT']
+        radar_names = ['RADAR_FRONT']
+
+
+        for radar_name in radar_names:
+            radar_token = sample['data'][radar_name]
+            radar_rec = nusc.get('sample_data', radar_token)
+            sweeps = []
+
+            while len(sweeps) < 5:
+                if not radar_rec['prev'] == '':
+                    radar_path, _, radar_intrin = nusc.get_sample_data(radar_token)
+
+                    radar_info = obtain_sensor2top(nusc, radar_token, l2e_t, l2e_r_mat,
+                                                e2g_t, e2g_r_mat, radar_name)
+                    sweeps.append(radar_info)
+                    radar_token = radar_rec['prev']
+                    radar_rec = nusc.get('sample_data', radar_token)
+                else:
+                    radar_path, _, radar_intrin = nusc.get_sample_data(radar_token)
+
+                    radar_info = obtain_sensor2top(nusc, radar_token, l2e_t, l2e_r_mat,
+                                                e2g_t, e2g_r_mat, radar_name)
+                    sweeps.append(radar_info)
+            
+            info['radars'].update({radar_name: sweeps})
 
         # obtain sweeps for a single key-frame
         sd_rec = nusc.get('sample_data', sample['data']['LIDAR_TOP'])
@@ -600,3 +656,5 @@ if __name__ == '__main__':
             dataset_name='NuScenesDataset',
             out_dir=args.out_dir,
             max_sweeps=args.max_sweeps)
+        
+

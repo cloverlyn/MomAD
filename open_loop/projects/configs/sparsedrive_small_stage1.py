@@ -538,27 +538,27 @@ train_pipeline = [
     dict(type="InstanceNameFilter", classes=class_names),
     dict(
         type='VectorizeMap',
-        roi_size=roi_size,
-        simplify=False,
+        roi_size=roi_size, # 仅处理车辆周围 30×60 米的局部地图，贴合车载感知的局部地图需求
+        simplify=False, # 训练阶段保留地图原始细节，不做简化（测试阶段eval_pipeline中simplify=True）。
         normalize=False,
-        sample_num=num_sample,
-        permute=True,
+        sample_num=num_sample, # 对地图线条做均匀采样，生成 20 个采样点，统一地图标签的维度；
+        permute=True, # 对采样点做随机排列，提升模型对地图线条方向的鲁棒性；
     ),
     dict(type="NuScenesSparse4DAdaptor"),
     dict(
         type="Collect",
         keys=[
-            "img",
+            "img", # img（多视角图像）、projection_mat（投影矩阵）、image_wh（图像尺寸）、focal（相机焦距）；
             "timestamp",
             "projection_mat",
             "image_wh",
-            "gt_depth",
+            "gt_depth", # 辅助监督：gt_depth（多尺度深度图）
             "focal",
-            "gt_bboxes_3d",
+            "gt_bboxes_3d", # 3D 检测标签：gt_bboxes_3d（3D 检测框）、gt_labels_3d（检测类别）；
             "gt_labels_3d",
-            'gt_map_labels', 
+            'gt_map_labels',  # 地图构建标签：gt_map_labels（地图类别）、gt_map_pts（地图矢量点）；
             'gt_map_pts',
-            'gt_agent_fut_trajs',
+            'gt_agent_fut_trajs', # 运动规划标签：gt_agent_fut_trajs（周围智能体未来轨迹）、gt_ego_fut_trajs（自车未来轨迹）、ego_status（自车状态）等；
             'gt_agent_fut_masks',
             'gt_ego_fut_trajs',
             'gt_ego_fut_masks',
@@ -566,6 +566,8 @@ train_pipeline = [
             'ego_status',
         ],
         meta_keys=["T_global", "T_global_inv", "timestamp", "instance_id"],
+        # meta_keys：模型训练 / 推理所需的元信息，用于坐标变换、时序跟踪、结果验证：
+        # T_global/T_global_inv（全局坐标系变换矩阵）、timestamp（时间戳）、instance_id（目标实例 ID）、token（NuScenes 数据集唯一标识）
     ),
 ]
 test_pipeline = [

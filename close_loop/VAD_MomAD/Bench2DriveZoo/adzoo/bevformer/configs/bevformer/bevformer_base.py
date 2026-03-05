@@ -28,6 +28,13 @@ input_modality = dict(
     use_map=False,
     use_external=True)
 
+# input_modality = dict(
+#     use_lidar=True,
+#     use_camera=True,
+#     use_radar=True,
+#     use_map=True,
+#     use_external=True)
+
 _dim_ = 256
 _pos_dim_ = _dim_//2
 _ffn_dim_ = _dim_*2

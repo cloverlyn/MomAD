@@ -186,3 +186,17 @@ class LoadPointsFromFile(object):
 
         results["points"] = points
         return results
+
+@PIPELINES.register_module()
+class LoadRadarPointsFromFile(object):
+    def __init__(self, load_dim=18, use_dim=8):
+        self.load_dim = load_dim
+        self.use_dim = use_dim
+
+    def __call__(self, results):
+        radar_path = results['radar_path']
+        radar = np.fromfile(radar_path, dtype=np.float32)
+        radar = radar.reshape(-1, self.load_dim)
+        radar = radar[:, :self.use_dim]
+        results['radar'] = radar
+        return results

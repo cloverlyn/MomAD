@@ -4,6 +4,7 @@ import numpy as np
 
 from mmcv.cnn import Linear, Scale, bias_init_with_prob
 from mmcv.runner.base_module import Sequential, BaseModule
+from mmdet.models.builder import MIDDLE_ENCODERS
 from mmcv.cnn import xavier_init
 from mmcv.cnn.bricks.registry import (
     PLUGIN_LAYERS,
@@ -17,8 +18,56 @@ __all__ = [
     "SparseBox3DRefinementModule",
     "SparseBox3DKeyPointsGenerator",
     "SparseBox3DEncoder",
+    "RadarBEVEncoder",
+    "MapBEVEncoder",
 ]
 
+@MIDDLE_ENCODERS.register_module()
+class RadarBEVEncoder(nn.Module):
+    def __init__(self,
+                 in_channels=8,
+                 out_channels=256,
+                 bev_h=200,
+                 bev_w=200):
+        super().__init__()
+        self.bev_h = bev_h
+        self.bev_w = bev_w
+
+        self.mlp = nn.Sequential(
+            nn.Linear(in_channels, 64),
+            nn.ReLU(),
+            nn.Linear(64, out_channels)
+        )
+
+    def forward(self, radar):
+        """
+        radar: (N, C)
+        output: (B, C, H, W)
+        """
+        if radar.numel() == 0:
+            return torch.zeros(
+                (1, self.mlp[-1].out_features, self.bev_h, self.bev_w),
+                device=radar.device
+            )
+
+        feat = self.mlp(radar)      # (N, C)
+        feat = feat.mean(0)         # global pooling
+        bev = feat.view(1, -1, 1, 1)
+        bev = bev.repeat(1, 1, self.bev_h, self.bev_w)
+        return bev
+
+@MIDDLE_ENCODERS.register_module()
+class MapBEVEncoder(nn.Module):
+    def __init__(self, in_channels=1, out_channels=256):
+        super().__init__()
+        self.encoder = nn.Sequential(
+            nn.Conv2d(in_channels, 64, 3, padding=1),
+            nn.ReLU(),
+            nn.Conv2d(64, out_channels, 3, padding=1)
+        )
+
+    def forward(self, bev_map):
+        return self.encoder(bev_map)
 
 @POSITIONAL_ENCODING.register_module()
 class SparseBox3DEncoder(BaseModule):
